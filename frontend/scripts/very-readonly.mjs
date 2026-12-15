@@ -41,6 +41,15 @@ async function probe(){
    const mock="0x73"+root.slice(2)+"60005260206000f3";
    const etx={...tx,data:ens.bytecode.object+AbiCoder.defaultAbiCoder().encode(["address"],[stub]).slice(2)};
    await check("registrarConstructorWithMockOverride",async()=>{const code=await readonlyRpc("eth_call",[etx,tag,{[stub]:{code:mock}}]);if(!/^0x[0-9a-f]+$/i.test(code)||code.length!==ens.deployedBytecode.object.length)throw Error("Unexpected registrar runtime length");return {runtimeHash:keccak256(code),bytes:(code.length-2)/2,mockRegistry:true};});
+   // Exact current contracts together in one disposable constructor simulation.
+   // Test actors accept ownership only; this is not verification of production multisigs.
+   await check("completeBootstrapSimulation",async()=>{
+    const a=JSON.parse(await readFile(new URL("../../out/VeryBootstrapProbe.t.sol/VeryBootstrapProbe.json",import.meta.url)));
+    const simulation={...tx,data:a.bytecode.object};
+    const code=await readonlyRpc("eth_call",[simulation,tag]);
+    if(code.toLowerCase()!==a.deployedBytecode.object.toLowerCase())throw Error("Bootstrap probe runtime mismatch");
+    return {runtimeHash:keccak256(code),bytes:(code.length-2)/2,realRegistryAndRegistrar:true,governanceTestActors:true};
+   });
    await check("pinnedBlockRecheck",async()=>{const b=header(await readonlyRpc("eth_getBlockByNumber",[tag,false]));if(b.hash!==latest.hash)throw Error("Block reorganized");return b.hash;});
   }
  }
