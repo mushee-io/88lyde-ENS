@@ -21,7 +21,7 @@ jobs:
           version: v1.3.1
       - name: Install frontend dependency
         working-directory: frontend
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Unit tests and static build
         working-directory: frontend
         run: |

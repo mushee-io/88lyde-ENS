@@ -1,13 +1,17 @@
-name: Dependency lock review
+name: Dependency lock and advisory review
 on:
   push:
-    paths: [frontend/package.json, .github/workflows/dependency-lock-review.yml]
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
   lock:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,16 +19,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Generate lock candidate without lifecycle scripts
-        working-directory: frontend
+      - name: Reproducible dependency install
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check tracked dependency lock unchanged
+        run: git diff --exit-code -- package-lock.json
+      - name: Dependency advisory report (review required)
         run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          echo LOCK_CANDIDATE_BEGIN
-          base64 -w 0 package-lock.json
-          echo
-          echo LOCK_CANDIDATE_END
+          npm audit --json > /tmp/lidde-npm-audit.json || true
+          cat /tmp/lidde-npm-audit.json
       - uses: actions/upload-artifact@v4
         with:
-          name: lock-review
-          path: frontend/package-lock.json
-          retention-days: 3
+          name: npm-advisory-review
+          path: /tmp/lidde-npm-audit.json
+          retention-days: 7
