@@ -37,3 +37,7 @@ See [security review](docs/security-review.md), [governance and incident respons
 ## Phase IX — VeryChain readiness
 
 See [VeryChain readiness guide](docs/very-readiness.md). Fixed read-only RPC probe and offline unsigned review plan only; all public broadcasts and production activation remain prohibited.
+
+## Final release preparation
+
+See [independent audit handoff](docs/audit-handoff.md), [governance acceptance](docs/governance-acceptance.md), [VeryLabs request draft](docs/verylabs-request.md), and [hosting candidate](docs/hosting-release.md). The release build is separate and read-only; no public deployment or launch authorized.
