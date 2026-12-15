@@ -7,9 +7,9 @@ const artifact=JSON.parse(await readFile(new URL("../../out/LiddeRegistrar.sol/L
 const canonical=new Interface(artifact.abi), frontend=new Interface(ABI);
 for(const item of frontend.fragments){
   if(item.type==="function"){const actual=canonical.getFunction(item.format("sighash"));assert.ok(actual);assert.equal(actual.stateMutability,item.stateMutability);assert.deepEqual(actual.outputs.map(x=>x.format("sighash")),item.outputs.map(x=>x.format("sighash")));}
-  if(item.type==="event"){const actual=canonical.getEvent(item.format("sighash"));assert.ok(actual);assert.deepEqual(actual.inputs.map(x=>x.indexed),item.inputs.map(x=>x.indexed));}
+  if(item.type==="event"){const actual=canonical.getEvent(item.format("sighash"));assert.ok(actual);assert.deepEqual(actual.inputs.map(x=>Boolean(x.indexed)),item.inputs.map(x=>Boolean(x.indexed)));}
 }
-const p=new JsonRpcProvider(LOCAL_RPC,Number(LOCAL_CHAIN),{staticNetwork:true});
+const p=new JsonRpcProvider(LOCAL_RPC,Number(LOCAL_CHAIN),{staticNetwork:true,cacheTimeout:-1});
 assert.equal(BigInt(await p.send("eth_chainId",[])),LOCAL_CHAIN);
 assert.match(await p.send("web3_clientVersion",[]),/anvil/i);
 const {registrar}=JSON.parse(await readFile(new URL("../local-config.json",import.meta.url)));
