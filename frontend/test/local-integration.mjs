@@ -30,5 +30,27 @@ await assert.rejects(c.connect(other).setAddr.staticCall(node,await other.getAdd
 await (await c.transfer(node,await other.getAddress())).wait();
 assert.equal(await c.ownerOf(node),await other.getAddress());assert.equal(await c.addr(node),ZeroAddress);
 assert.equal(await c.reverseName(account),"");assert.equal(await c.text(node,"url"),"");
-console.log("ABI compatibility and local registration, renewal, records, reverse resolution, transfer verified.");
+// Exercise the built browser adapter against isolated Anvil.
+Object.defineProperty(globalThis,"location",{value:{origin:"http://127.0.0.1:4173"},configurable:true});
+const {LocalClient}=await import("../dist/src/local.mjs");
+await assert.rejects(LocalClient.connect({registrar},"https://ens.lidde.xyz"),/loopback/i);
+const local=await LocalClient.connect({registrar},globalThis.location.origin);
+await local.select(account);
+const memory=new Map(), storage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
+assert.equal((await local.lookup("bravo",1)).available,true);
+await local.begin("bravo",1,storage);
+assert.equal((await local.pending("bravo",storage)).state,"waiting");
+await p.send("evm_increaseTime",[60]);await local.mine();
+assert.equal((await local.pending("bravo",storage)).state,"ready");
+await local.reveal("bravo",storage);
+assert.equal(memory.size,0);
+const found=await local.lookup("bravo",1);assert.equal(found.owner,account);
+assert.ok((await local.names()).some(x=>x.label==="bravo"));
+await local.write("setReverse",["bravo"]);
+assert.equal(await local.contract.reverseName(account),"bravo.very");
+await local.write("setText",[found.node,"description","local adapter"]);
+assert.equal(await local.contract.text(found.node,"description"),"local adapter");
+await assert.rejects(local.write("setPricing",[1,1,1]),/Unsupported write/);
+await local.provider.destroy();
+console.log("ABI compatibility, local lifecycle and built frontend adapter verified.");
 await p.destroy();
