@@ -1,4 +1,4 @@
-# Phase I–II architecture
+# Phase I–III architecture
 
 ## Scope
 
@@ -9,8 +9,8 @@ LIDDE ENS is an experimental name-to-address system. Proposed namespace: .very. 
 - Namehash: recursively derives nodes from parent and label hashes. Raw hash utility does not validate or normalize input.
 - Registry: root and parent ownership, subnode assignment, resolver selection and ownership epochs. A parent may reassign a child; this is intentional scaffolding, not a sale or guarantee of permanent ownership.
 - Resolver: one EVM address record per node and ownership epoch. Transfers clear the selected resolver and invalidate prior records. Resolver deselection suppresses lookup; reselecting the same resolver within the same epoch restores its record.
-- Registrar (Phase II): local-only lease accounting, self-registration via commit/reveal, renewals, expiry/grace, transfers and expiry-aware resolution. Registry custody stays with the registrar. See [registrar specification](registrar.md). Pricing, refunds and treasury are deferred.
-- Reverse resolver (later): verified forward/reverse consistency; no arbitrary reverse identity claims.
+- Registrar (Phase II): local-only lease accounting, self-registration via commit/reveal, renewals, expiry/grace, transfers and expiry-aware resolution. Registry custody stays with the registrar. See [registrar specification](registrar.md). Payment collection, refunds and treasury are deferred; Phase III adds advisory quotes only.
+- Reverse resolver (Phase III): holder opt-in and live forward/reverse consistency; versioned invalidation. Advanced text/contenthash records, reserved labels and advisory pricing are described in [records and policy](records-policy.md).
 - Scan integration (later): query registry and selected resolver at pinned chain ID, handle absent/expired names, index events with reorg recovery.
 - Points (later): separate off-chain accounting initially, idempotent by chain ID/tx/log index, no token payout.
 

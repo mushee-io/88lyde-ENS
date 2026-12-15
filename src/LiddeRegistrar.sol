@@ -30,6 +30,27 @@ contract LiddeRegistrar is ILiddeResolver {
     error LeaseInactive();
     error ZeroOwner();
     error NoChange();
+    error ReservedName();
+    error InvalidPolicy();
+    error InvalidRecord();
+    error InvalidReverse();
+    error NotPolicyAdmin();
+
+    uint256 public constant MAX_ANNUAL_RATE = 1e30;
+    uint256 public constant MAX_TEXT_BYTES = 1024;
+    uint256 public constant MAX_CONTENTHASH_BYTES = 128;
+
+    struct ReverseRecord {
+        bytes32 node;
+        uint256 version;
+    }
+
+    // Illustrative quotes only; no collection or currency conversion.
+    struct Pricing {
+        uint256 shortAnnual;
+        uint256 mediumAnnual;
+        uint256 standardAnnual;
+    }
 
     struct Lease {
         address registrant;
@@ -49,6 +70,26 @@ contract LiddeRegistrar is ILiddeResolver {
     mapping(bytes32 => Lease) public leases;
     mapping(address => mapping(bytes32 => Commitment)) public commitments;
 
+    address public policyAdmin;
+    address public pendingPolicyAdmin;
+    uint256 public policyVersion = 1;
+    Pricing public pricing;
+    mapping(bytes32 => bool) public reserved;
+    mapping(bytes32 => uint256) public recordEpoch;
+    mapping(bytes32 => uint256) public reverseVersion;
+    mapping(bytes32 => string) private labels;
+    mapping(address => ReverseRecord) private reverseRecords;
+    mapping(bytes32 => mapping(uint256 => mapping(bytes32 => string))) private textRecords;
+    mapping(bytes32 => mapping(uint256 => bytes)) private contentRecords;
+
+    event PolicyAdminProposed(address indexed nominee);
+    event PolicyAdminChanged(address indexed previousAdmin, address indexed newAdmin);
+    event ReservedChanged(bytes32 indexed node, bool reserved, uint256 version);
+    event PricingChanged(uint256 shortAnnual, uint256 mediumAnnual, uint256 standardAnnual, uint256 version);
+    event ReverseChanged(address indexed account, bytes32 indexed node, uint256 version);
+    event TextChanged(bytes32 indexed node, uint256 indexed epoch, string key, string value);
+    event ContenthashChanged(bytes32 indexed node, uint256 indexed epoch, bytes value);
+
     event Activated(bytes32 indexed root, uint256 epoch);
     event Committed(address indexed account, bytes32 indexed commitment, uint256 timestamp);
     event Registered(bytes32 indexed node, string label, address indexed registrant, uint256 expires);
@@ -60,6 +101,14 @@ contract LiddeRegistrar is ILiddeResolver {
         if (address(registry_).code.length == 0) revert InvalidRegistry();
         registry = registry_;
         root = Namehash.veryRoot();
+        policyAdmin = registry_.owner(bytes32(0));
+        if (policyAdmin == address(0)) revert InvalidPolicy();
+        // Provisional quote units (native smallest denomination per 365 days).
+        pricing = Pricing(5 ether, 2 ether, 1 ether);
+        reserved[Namehash.child(root, Namehash.labelhash("admin"))] = true;
+        reserved[Namehash.child(root, Namehash.labelhash("support"))] = true;
+        reserved[Namehash.child(root, Namehash.labelhash("lidde"))] = true;
+        reserved[Namehash.child(root, Namehash.labelhash("very"))] = true;
     }
 
     /// @notice One-time activation after root governance delegates .very to this contract.
@@ -81,6 +130,63 @@ contract LiddeRegistrar is ILiddeResolver {
         _;
     }
 
+    modifier onlyPolicyAdmin() {
+        if (msg.sender != policyAdmin) revert NotPolicyAdmin();
+        _;
+    }
+
+    function proposePolicyAdmin(address nominee) external onlyPolicyAdmin onlyActiveNamespace {
+        if (nominee == address(0) || nominee == policyAdmin) revert InvalidPolicy();
+        pendingPolicyAdmin = nominee;
+        emit PolicyAdminProposed(nominee);
+    }
+
+    function cancelPolicyAdmin() external onlyPolicyAdmin onlyActiveNamespace {
+        pendingPolicyAdmin = address(0);
+        emit PolicyAdminProposed(address(0));
+    }
+
+    function acceptPolicyAdmin() external onlyActiveNamespace {
+        if (msg.sender != pendingPolicyAdmin) revert NotPolicyAdmin();
+        address previous = policyAdmin;
+        policyAdmin = msg.sender;
+        pendingPolicyAdmin = address(0);
+        emit PolicyAdminChanged(previous, msg.sender);
+    }
+
+    function setReserved(string calldata label, bool value) external onlyPolicyAdmin onlyActiveNamespace {
+        bytes32 node = nodeFor(label);
+        if (reserved[node] == value) revert NoChange();
+        // Existing leases, including grace-period leases, cannot be reserved.
+        if (value && !_leaseAvailable(node)) revert NameUnavailable();
+        reserved[node] = value;
+        emit ReservedChanged(node, value, ++policyVersion);
+    }
+
+    function setPricing(uint256 shortAnnual, uint256 mediumAnnual, uint256 standardAnnual)
+        external onlyPolicyAdmin onlyActiveNamespace
+    {
+        if (shortAnnual > MAX_ANNUAL_RATE || shortAnnual < mediumAnnual || mediumAnnual < standardAnnual) {
+            revert InvalidPolicy();
+        }
+        pricing = Pricing(shortAnnual, mediumAnnual, standardAnnual);
+        emit PricingChanged(shortAnnual, mediumAnnual, standardAnnual, ++policyVersion);
+    }
+
+    /// @notice Informational quote only; not a charge or a promise of future price.
+    /// @dev Same rate for registration and renewal. Round up to the next smallest unit.
+    function quote(string calldata label, uint256 duration)
+        external view onlyActiveNamespace returns (uint256 amount, uint256 version)
+    {
+        nodeFor(label);
+        _checkDuration(duration);
+        uint256 length = bytes(label).length;
+        uint256 annual = length == 3 ? pricing.shortAnnual
+            : length == 4 ? pricing.mediumAnnual : pricing.standardAnnual;
+        amount = (annual * duration + MIN_DURATION - 1) / MIN_DURATION;
+        version = policyVersion;
+    }
+
     /// @notice Accept only canonical lowercase ASCII labels (3-63 bytes).
     function validLabel(string memory label) public pure returns (bool) {
         bytes memory s = bytes(label);
@@ -97,14 +203,14 @@ contract LiddeRegistrar is ILiddeResolver {
         return Namehash.child(root, Namehash.labelhash(label));
     }
 
-    function _available(bytes32 node) private view returns (bool) {
+    function _leaseAvailable(bytes32 node) private view returns (bool) {
         Lease storage lease = leases[node];
         return lease.registrant == address(0) || block.timestamp >= lease.expires + GRACE_PERIOD;
     }
 
     function available(string calldata label) external view returns (bool) {
         bytes32 node = nodeFor(label);
-        return namespaceActive() && _available(node);
+        return namespaceActive() && !reserved[node] && _leaseAvailable(node);
     }
 
     function _checkDuration(uint256 duration) private pure {
@@ -128,7 +234,7 @@ contract LiddeRegistrar is ILiddeResolver {
         emit Committed(msg.sender, commitment, block.timestamp);
     }
 
-    /// @notice Free local prototype; payment and fee governance intentionally absent.
+    /// @notice Free local prototype; informational pricing is never collected.
     function register(string calldata label, uint256 duration, bytes32 secret)
         external onlyActiveNamespace returns (bytes32 node)
     {
@@ -138,11 +244,15 @@ contract LiddeRegistrar is ILiddeResolver {
         if (!entry.exists) revert MissingCommitment();
         if (block.timestamp < entry.timestamp + MIN_COMMIT_AGE) revert CommitmentTooNew();
         if (block.timestamp >= entry.timestamp + MAX_COMMIT_AGE) revert CommitmentExpired();
-        if (!_available(node)) revert NameUnavailable();
+        if (reserved[node]) revert ReservedName();
+        if (!_leaseAvailable(node)) revert NameUnavailable();
 
         delete commitments[msg.sender][commitment];
         uint256 expires = block.timestamp + duration;
         leases[node] = Lease(msg.sender, expires, msg.sender);
+        labels[node] = label;
+        ++recordEpoch[node];
+        ++reverseVersion[node];
         registry.setSubnodeOwner(root, Namehash.labelhash(label), address(this));
         registry.setResolver(node, address(this));
         emit Registered(node, label, msg.sender, expires);
@@ -158,6 +268,7 @@ contract LiddeRegistrar is ILiddeResolver {
         if (block.timestamp >= lease.expires + GRACE_PERIOD) revert LeaseInactive();
         uint256 expires = lease.expires + duration;
         if (expires > block.timestamp + MAX_DURATION) revert InvalidDuration();
+        if (block.timestamp >= lease.expires) ++reverseVersion[node];
         lease.expires = expires;
         emit Renewed(node, msg.sender, expires);
     }
@@ -184,8 +295,74 @@ contract LiddeRegistrar is ILiddeResolver {
 
     function setAddr(bytes32 node, address value) external override onlyActiveNamespace {
         _requireHolder(node);
+        if (leases[node].record != value) ++reverseVersion[node];
         leases[node].record = value;
         emit AddrChanged(node, value);
+    }
+
+    /// @notice Set one's own primary name. Both the live lease and its forward record must match.
+    function setReverse(string calldata label) external onlyActiveNamespace {
+        bytes32 node = nodeFor(label);
+        _requireHolder(node);
+        if (leases[node].record != msg.sender) revert InvalidReverse();
+        uint256 version = reverseVersion[node];
+        reverseRecords[msg.sender] = ReverseRecord(node, version);
+        emit ReverseChanged(msg.sender, node, version);
+    }
+
+    function clearReverse() external {
+        delete reverseRecords[msg.sender];
+        emit ReverseChanged(msg.sender, bytes32(0), 0);
+    }
+
+    /// @notice Returns an empty string when there is no verified, live primary name.
+    function reverseName(address account) external view returns (string memory) {
+        ReverseRecord memory entry = reverseRecords[account];
+        if (account == address(0) || !_live(entry.node) || entry.version != reverseVersion[entry.node]
+            || leases[entry.node].registrant != account || leases[entry.node].record != account) {
+            return "";
+        }
+        return string.concat(labels[entry.node], ".very");
+    }
+
+    function _validKey(string memory key) private pure returns (bool) {
+        bytes memory k = bytes(key);
+        if (k.length == 0 || k.length > 64) return false;
+        for (uint256 i; i < k.length; ++i) {
+            bytes1 c = k[i];
+            if (!((c >= 0x61 && c <= 0x7a) || (c >= 0x30 && c <= 0x39)
+                || c == 0x2e || c == 0x2d || c == 0x5f)) return false;
+        }
+        return true;
+    }
+
+    /// @notice Arbitrary bounded text metadata; values are untrusted and public.
+    function setText(bytes32 node, string calldata key, string calldata value) external onlyActiveNamespace {
+        _requireHolder(node);
+        if (!_validKey(key) || bytes(value).length > MAX_TEXT_BYTES) revert InvalidRecord();
+        uint256 epoch = recordEpoch[node];
+        textRecords[node][epoch][keccak256(bytes(key))] = value;
+        emit TextChanged(node, epoch, key, value);
+    }
+
+    function text(bytes32 node, string calldata key) external view returns (string memory) {
+        if (!_validKey(key)) revert InvalidRecord();
+        if (!_live(node)) return "";
+        return textRecords[node][recordEpoch[node]][keccak256(bytes(key))];
+    }
+
+    /// @notice Bounded opaque contenthash bytes; codec validation is a future client responsibility.
+    function setContenthash(bytes32 node, bytes calldata value) external onlyActiveNamespace {
+        _requireHolder(node);
+        if (value.length > MAX_CONTENTHASH_BYTES) revert InvalidRecord();
+        uint256 epoch = recordEpoch[node];
+        contentRecords[node][epoch] = value;
+        emit ContenthashChanged(node, epoch, value);
+    }
+
+    function contenthash(bytes32 node) external view returns (bytes memory) {
+        if (!_live(node)) return "";
+        return contentRecords[node][recordEpoch[node]];
     }
 
     /// @notice Transfer an active lease without transferring raw registry authority.
@@ -197,6 +374,8 @@ contract LiddeRegistrar is ILiddeResolver {
         Lease storage lease = leases[node];
         lease.registrant = newOwner;
         lease.record = address(0);
+        ++recordEpoch[node];
+        ++reverseVersion[node];
         emit Transferred(node, msg.sender, newOwner);
         emit AddrChanged(node, address(0));
     }
