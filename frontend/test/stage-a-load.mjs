@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";import http from "node:http";import {readFile,mkdir,writeFile} from "node:fs/promises";import {performance} from "node:perf_hooks";
+import {identityOf,emptyLedger,reconcile,balances,dashboard} from "../points/ledger.mjs";
+const address=n=>"0x"+BigInt(n).toString(16).padStart(40,"0"),hash=n=>"0x"+BigInt(n).toString(16).padStart(64,"0");
+const registrar=address(99999),policy={version:2,registration:100,renewal:25,confirmations:2,maxBlocks:10000,registrationDailyCap:5,renewalDailyCap:5,renewalCooldownSeconds:365*86400};
+const identity=identityOf(31337,registrar,policy),N=2000;
+let chain=Array.from({length:N+2},(_,n)=>({number:n,hash:hash(n+1),parentHash:hash(n),timestamp:1700000000+n}));
+const source={head:async()=>chain.at(-1),block:async n=>chain[n],events:async b=>b.number===0?[]:[{kind:"Registered",account:address(b.number),node:hash(b.number+100000),expires:b.timestamp+365*86400,address:registrar,blockHash:b.hash,blockNumber:b.number,transactionHash:hash(b.number+200000),logIndex:0,transactionIndex:0,removed:false}]};
+const start=performance.now();let ledger=await reconcile(emptyLedger(identity),identity,source);const initialMs=performance.now()-start;
+assert.equal(ledger.blocks.length,N);assert.equal(Object.keys(balances(ledger)).length,N-1);assert.equal(dashboard(ledger,address(1)).points,"100");
+const replayStart=performance.now();const replay=await reconcile(ledger,identity,source);const replayMs=performance.now()-replayStart;assert.deepEqual(replay.blocks,ledger.blocks);
+const fork=chain.length-102;for(let n=fork;n<chain.length;n++)chain[n]={...chain[n],hash:hash(n+300000),parentHash:chain[n-1].hash};
+const reorgStart=performance.now();const next=await reconcile(ledger,identity,source);const reorgMs=performance.now()-reorgStart;assert.equal(next.blocks.length,N);assert.notEqual(next.blocks.at(-1).hash,ledger.blocks.at(-1).hash);assert.deepEqual(Object.keys(balances(next)),Object.keys(balances(ledger)));assert.equal(dashboard(next,address(1)).points,"100");
+assert.ok(initialMs<120000&&replayMs<120000&&reorgMs<120000,"Local ledger exceeded generous CI budget");
+const config=JSON.parse(await readFile(new URL("../../vercel.json",import.meta.url)));const headers=Object.fromEntries(config.headers[0].headers.map(x=>[x.key,x.value]));
+const assets=Object.fromEntries(await Promise.all(["index.html","app.mjs","wallet.mjs","styles.css"].map(async n=>[n,await readFile(new URL("../release-dist/"+n,import.meta.url))])));
+const server=http.createServer((req,res)=>{const key=req.url==="/"?"index.html":req.url.slice(1);if(!Object.hasOwn(assets,key)){res.writeHead(404).end();return;}res.writeHead(200,headers).end(assets[key]);});
+await new Promise(r=>server.listen(0,"127.0.0.1",r));
+const url="http://127.0.0.1:"+server.address().port,latencies=[];let totalBytes=0;const loadStart=performance.now();
+try{await Promise.all(Array.from({length:20},async(_,worker)=>{for(let i=0;i<20;i++){const key=Object.keys(assets)[(worker+i)%4],t=performance.now();const r=await fetch(url+"/"+key);assert.equal(r.status,200);assert.equal(r.headers.get("cache-control"),"no-store");const bytes=Buffer.from(await r.arrayBuffer());assert.deepEqual(bytes,assets[key]);totalBytes+=bytes.length;latencies.push(performance.now()-t);}}));}finally{await new Promise(r=>server.close(r));}
+latencies.sort((a,b)=>a-b);const elapsed=performance.now()-loadStart,p95=latencies[Math.ceil(latencies.length*.95)-1];assert.equal(latencies.length,400);assert.ok(p95<5000,"Local static p95 exceeded CI ceiling");
+const report={mode:"synthetic-local-only",ledger:{blocks:N,events:N-1,initialMs,replayMs,reorgMs,heapUsedBytes:process.memoryUsage().heapUsed,limit:10000},static:{requests:latencies.length,concurrency:20,p95Ms:p95,elapsedMs:elapsed,totalBytes},limits:["Synthetic event source; not real RPC throughput or production scalability.","Loopback static files in memory; not Vercel or global network load.","CI ceilings are provisional, not service-level guarantees."]};
+const out=new URL("../../deployment/output/stage-a/",import.meta.url);await mkdir(out,{recursive:true});await writeFile(new URL("load-report.json",out),JSON.stringify(report,null,2)+"\n");console.log(JSON.stringify(report,null,2));

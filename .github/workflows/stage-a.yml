@@ -1,0 +1,60 @@
+name: Stage A local release testing
+on:
+  push:
+    branches: [testing/stage-a]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.3.1
+      - name: Contract regression and governance rehearsal
+        run: FOUNDRY_PROFILE=ci forge test -vv
+      - name: Locked dependencies and frontend regression
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          node scripts/build-release.mjs
+          npm run build
+      - name: Desktop and mobile browser matrix
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium firefox webkit
+          for engine in chromium firefox webkit; do
+            node test/stage-a-browser.mjs "$engine" mobile
+            node test/stage-a-browser.mjs "$engine" desktop
+          done
+      - name: Synthetic load and points scaling
+        working-directory: frontend
+        run: node test/stage-a-load.mjs
+      - name: Existing local integration regression
+        working-directory: frontend
+        run: |
+          anvil --host 127.0.0.1 --port 8545 --chain-id 31337 >/tmp/stage-a-anvil.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if cast chain-id --rpc-url http://127.0.0.1:8545 >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          npm run local:setup
+          npm run test:integration
+          npm run local:setup
+          node test/points-integration.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-a-local-load-report
+          path: deployment/output/stage-a/
+          retention-days: 7
