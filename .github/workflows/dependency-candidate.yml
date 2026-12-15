@@ -1,0 +1,25 @@
+name: Security dependency candidate
+on:
+  push:
+    branches: [security/dependency-refresh]
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - working-directory: frontend
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          echo LOCK_CANDIDATE_BEGIN
+          base64 -w 0 package-lock.json
+          echo
+          echo LOCK_CANDIDATE_END
+          npm audit --json
