@@ -15,7 +15,7 @@ async function refresh(){
   if(!r.ok||v.mode!=="local-only"||v.chainId!==31337||v.account!==account.toLowerCase()||!/^\d+$/.test(v.points)||v.conversionEnabled!==false||v.withdrawalsEnabled!==false||v.paymentsEnabled!==false)throw Error("Local points index unavailable");
   $("points-balance").textContent=BigInt(v.points).toLocaleString("en-GB");
   $("points-counts").textContent=v.registrations+" registrations · "+v.renewals+" renewals";
-  $("points-policy").textContent="Policy v"+v.policy.version+" · +"+v.policy.registration+" registration / +"+v.policy.renewal+" renewal";
+  $("points-policy").textContent="Policy v"+v.policy.version+" · +"+v.policy.registration+" registration / +"+v.policy.renewal+" renewal · eligibility caps apply";
   $("points-status").textContent="Local snapshot · block "+(v.indexedBlock??"none")+" · "+v.policy.confirmations+" blocks deep. No cash value.";
   for(const e of v.history){const li=document.createElement("li");li.textContent=e.kind+" · +"+e.points+" points · block "+e.blockNumber;$("points-history").append(li);}
   if(!v.history.length){const li=document.createElement("li");li.textContent="No indexed rewards yet.";$("points-history").append(li);}

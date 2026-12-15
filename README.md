@@ -29,3 +29,7 @@ See [Amoy readiness guide](docs/amoy-readiness.md) for isolated rehearsal, offli
 ## Phase VII — LIDDE Points
 
 Local-only off-chain rewards ledger and dashboard. See [points guide](docs/points.md). No conversion, withdrawals, payments or public transactions.
+
+## Phase VIII — Internal security hardening
+
+See [security review](docs/security-review.md), [governance and incident response](docs/governance-incident.md), and [release gates](docs/mainnet-readiness.md). No independent audit or release approval is implied.

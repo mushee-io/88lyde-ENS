@@ -21,10 +21,11 @@ const rawSteps=[
  {name:"Activate registrar",to:registrar,data:ei.encodeFunctionData("activate",[])}
 ];
 const gas=JSON.parse(await readFile(new URL("local-gas.json",out)));
-if(gas.chainId!==31337||gas.broadcastPublic!==false||gas.steps.length!==4)throw Error("Local gas report required");
+if(gas.chainId!==31337||gas.broadcastPublic!==false||gas.steps.length!==4||gas.artifactHashes?.registry!==keccak256(reg.bytecode.object)||gas.artifactHashes?.registrar!==keccak256(ens.bytecode.object))throw Error("Local gas report required");
 const steps=rawSteps.map((x,i)=>{
  if(gas.steps[i].name!==x.name)throw Error("Gas step mismatch");
  const estimated=BigInt(gas.steps[i].estimate), used=BigInt(gas.steps[i].used);
+ if(estimated<=0n||used<=0n||estimated>30000000n||used>30000000n)throw Error("Invalid local gas measurement");
  const limit=((estimated>used?estimated:used)*150n+99n)/100n;
  return {...x,from,chainId:80002,nonce:nonce+i,value:"0",gasLimit:limit.toString(),maxFeePerGas:fee.toString()};
 });

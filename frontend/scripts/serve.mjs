@@ -6,7 +6,9 @@ const root=fileURLToPath(new URL("../",import.meta.url));
 const routes=new Map([["/","dist/index.html"],["/index.html","dist/index.html"],["/styles.css","dist/styles.css"],["/src/app.mjs","dist/src/app.mjs"],["/src/core.mjs","dist/src/core.mjs"],["/src/local.mjs","dist/src/local.mjs"],["/src/abi.mjs","dist/src/abi.mjs"],["/src/points.mjs","dist/src/points.mjs"],["/vendor/ethers.min.js","dist/vendor/ethers.min.js"],["/local-config.json","local-config.json"]]);
 http.createServer(async(req,res)=>{
   if(!["127.0.0.1:4173","localhost:4173"].includes(req.headers.host)||req.method!=="GET"){res.writeHead(403).end();return;}
-  const requestUrl=new URL(req.url,"http://127.0.0.1:4173");
+  if(!req.url||req.url.length>2048||!req.url.startsWith("/")||req.url.startsWith("//")){res.writeHead(400).end();return;}
+  if(req.headers["sec-fetch-site"]==="cross-site"||req.headers.origin&&!["http://127.0.0.1:4173","http://localhost:4173"].includes(req.headers.origin)){res.writeHead(403).end();return;}
+  let requestUrl;try{requestUrl=new URL(req.url,"http://127.0.0.1:4173");}catch{res.writeHead(400).end();return;}
   if(requestUrl.pathname==="/api/local-points"){
     const account=requestUrl.searchParams.get("account");
     const headers={"Content-Type":"application/json","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};

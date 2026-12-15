@@ -35,6 +35,9 @@ contract LiddeRegistrar is ILiddeResolver {
     error InvalidRecord();
     error InvalidReverse();
     error NotPolicyAdmin();
+    error InvalidRecipient();
+    error CommitmentStillLive();
+    event CommitmentRemoved(address indexed account, bytes32 indexed commitment);
 
     uint256 public constant MAX_ANNUAL_RATE = 1e30;
     uint256 public constant MAX_TEXT_BYTES = 1024;
@@ -136,7 +139,7 @@ contract LiddeRegistrar is ILiddeResolver {
     }
 
     function proposePolicyAdmin(address nominee) external onlyPolicyAdmin onlyActiveNamespace {
-        if (nominee == address(0) || nominee == policyAdmin) revert InvalidPolicy();
+        if (nominee == address(0) || nominee == policyAdmin || nominee == address(this) || nominee == address(registry)) revert InvalidPolicy();
         pendingPolicyAdmin = nominee;
         emit PolicyAdminProposed(nominee);
     }
@@ -234,6 +237,22 @@ contract LiddeRegistrar is ILiddeResolver {
         emit Committed(msg.sender, commitment, block.timestamp);
     }
 
+    /// @notice A committer can discard its own commitment, even if the namespace is inactive.
+    function cancelCommitment(bytes32 commitment) external {
+        if (!commitments[msg.sender][commitment].exists) revert MissingCommitment();
+        delete commitments[msg.sender][commitment];
+        emit CommitmentRemoved(msg.sender, commitment);
+    }
+
+    /// @notice Anyone can remove an expired commitment; live commitments cannot be deleted by others.
+    function pruneExpiredCommitment(address account, bytes32 commitment) external {
+        Commitment memory entry = commitments[account][commitment];
+        if (!entry.exists) revert MissingCommitment();
+        if (block.timestamp < entry.timestamp + MAX_COMMIT_AGE) revert CommitmentStillLive();
+        delete commitments[account][commitment];
+        emit CommitmentRemoved(account, commitment);
+    }
+
     /// @notice Free local prototype; informational pricing is never collected.
     function register(string calldata label, uint256 duration, bytes32 secret)
         external onlyActiveNamespace returns (bytes32 node)
@@ -265,7 +284,7 @@ contract LiddeRegistrar is ILiddeResolver {
         bytes32 node = nodeFor(label);
         Lease storage lease = leases[node];
         if (lease.registrant != msg.sender) revert Unauthorized();
-        if (block.timestamp >= lease.expires + GRACE_PERIOD) revert LeaseInactive();
+        if (block.timestamp >= lease.expires + GRACE_PERIOD || registry.owner(node) != address(this) || registry.resolver(node) != address(this)) revert LeaseInactive();
         uint256 expires = lease.expires + duration;
         if (expires > block.timestamp + MAX_DURATION) revert InvalidDuration();
         if (block.timestamp >= lease.expires) ++reverseVersion[node];
@@ -371,6 +390,7 @@ contract LiddeRegistrar is ILiddeResolver {
         _requireHolder(node);
         if (newOwner == address(0)) revert ZeroOwner();
         if (newOwner == msg.sender) revert NoChange();
+        if (newOwner == address(this) || newOwner == address(registry)) revert InvalidRecipient();
         Lease storage lease = leases[node];
         lease.registrant = newOwner;
         lease.record = address(0);

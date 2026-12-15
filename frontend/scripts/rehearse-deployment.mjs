@@ -35,7 +35,8 @@ try{
  await execute("Activate registrar",await registrar.activate.populateTransaction());
  if(!await registrar.namespaceActive() || await registrar.policyAdmin()!==from || await registry.owner(ZeroHash)!==from || await registry.owner(await registrar.root())!==ra)throw Error("Post-deployment authority check failed");
  if(await registrar.available("admin") || !await registrar.available("alice"))throw Error("Reserved policy mismatch");
- const report={mode:"local-rehearsal",chainId:31337,broadcastPublic:false,from,startNonce,registry:reg,registrar:ra,steps,gasUsed:steps.reduce((a,x)=>a+BigInt(x.used),0n).toString(),estimatedGas:steps.reduce((a,x)=>a+BigInt(x.estimate),0n).toString(),runtimeHashes:{registry:keccak256(await p.getCode(reg)),registrar:keccak256(await p.getCode(ra))}};
+ const artifactHashes={registry:keccak256((await artifact("LiddeRegistry")).bytecode.object),registrar:keccak256((await artifact("LiddeRegistrar")).bytecode.object)};
+ const report={artifactHashes,mode:"local-rehearsal",chainId:31337,broadcastPublic:false,from,startNonce,registry:reg,registrar:ra,steps,gasUsed:steps.reduce((a,x)=>a+BigInt(x.used),0n).toString(),estimatedGas:steps.reduce((a,x)=>a+BigInt(x.estimate),0n).toString(),runtimeHashes:{registry:keccak256(await p.getCode(reg)),registrar:keccak256(await p.getCode(ra))}};
  await mkdir(out,{recursive:true});
  await writeFile(new URL("local-gas.json",out),JSON.stringify(report,null,2)+"\n");
  console.log(JSON.stringify(report,null,2));

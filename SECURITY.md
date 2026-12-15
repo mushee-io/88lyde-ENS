@@ -11,3 +11,5 @@ Report issues privately to repository maintainers through an agreed private chan
 Phase IV uses only unlocked ephemeral Anvil accounts over fixed loopback RPC, with zero-value allowlisted writes; never expose Anvil publicly. Browser session storage contains local commitment secrets until reveal/discard. No injected wallet transactions, hosted RPC, payment path or external deployment. See frontend guide for limitations.
 
 Points are provisional off-chain entries derived from local registrar events. Never treat a snapshot as monetary entitlement. No reward claim, token conversion, withdrawal or public indexer is enabled. See docs/points.md for replay/reorg and operational limitations.
+
+Phase VIII adds two-step registry root handover, protected lease recipients, expired commitment cleanup and canonical anti-farming rules. Report suspected vulnerabilities privately to maintainers; do not send secrets. Production incident response and governance are described in docs/governance-incident.md. All public deployments remain unauthorized.

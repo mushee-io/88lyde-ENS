@@ -8,6 +8,10 @@ import {Namehash} from "./libraries/Namehash.sol";
 contract LiddeRegistry is ILiddeRegistry {
     error Unauthorized();
     error ZeroOwner();
+    error RootHandoverRequired();
+    error InvalidRootNominee();
+    address public pendingRootOwner;
+    event RootOwnerProposed(address indexed nominee);
 
     mapping(bytes32 => address) public override owner;
     mapping(bytes32 => address) public override resolver;
@@ -26,7 +30,28 @@ contract LiddeRegistry is ILiddeRegistry {
     }
 
     function setOwner(bytes32 node, address newOwner) external override onlyOwner(node) {
+        if (node == bytes32(0)) revert RootHandoverRequired();
         _setOwner(node, newOwner);
+    }
+
+    /// @notice Root authority uses explicit two-step acceptance; no accidental one-step transfer.
+    function proposeRootOwner(address nominee) external onlyOwner(bytes32(0)) {
+        if (nominee == address(0) || nominee == address(this) || nominee == owner[bytes32(0)]) {
+            revert InvalidRootNominee();
+        }
+        pendingRootOwner = nominee;
+        emit RootOwnerProposed(nominee);
+    }
+
+    function cancelRootOwner() external onlyOwner(bytes32(0)) {
+        delete pendingRootOwner;
+        emit RootOwnerProposed(address(0));
+    }
+
+    function acceptRootOwner() external {
+        if (msg.sender != pendingRootOwner) revert Unauthorized();
+        delete pendingRootOwner;
+        _setOwner(bytes32(0), msg.sender);
     }
 
     function setSubnodeOwner(bytes32 parent, bytes32 label, address newOwner)
