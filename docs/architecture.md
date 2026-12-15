@@ -1,4 +1,4 @@
-# Phase I architecture
+# Phase I–II architecture
 
 ## Scope
 
@@ -9,7 +9,7 @@ LIDDE ENS is an experimental name-to-address system. Proposed namespace: .very. 
 - Namehash: recursively derives nodes from parent and label hashes. Raw hash utility does not validate or normalize input.
 - Registry: root and parent ownership, subnode assignment, resolver selection and ownership epochs. A parent may reassign a child; this is intentional scaffolding, not a sale or guarantee of permanent ownership.
 - Resolver: one EVM address record per node and ownership epoch. Transfers clear the selected resolver and invalidate prior records. Resolver deselection suppresses lookup; reselecting the same resolver within the same epoch restores its record.
-- Registrar (Phase II): design separate lease accounting, authority separation, commit/reveal, price quotes, renewal, expiry/grace, refunds and withdrawals. Do not expose public registration in Phase I.
+- Registrar (Phase II): local-only lease accounting, self-registration via commit/reveal, renewals, expiry/grace, transfers and expiry-aware resolution. Registry custody stays with the registrar. See [registrar specification](registrar.md). Pricing, refunds and treasury are deferred.
 - Reverse resolver (later): verified forward/reverse consistency; no arbitrary reverse identity claims.
 - Scan integration (later): query registry and selected resolver at pinned chain ID, handle absent/expired names, index events with reorg recovery.
 - Points (later): separate off-chain accounting initially, idempotent by chain ID/tx/log index, no token payout.
@@ -18,8 +18,8 @@ LIDDE ENS is an experimental name-to-address system. Proposed namespace: .very. 
 
 1. Normalize and validate a label before hashing (future registrar/client policy).
 2. Hash 'very' beneath bytes32(0), then hash the normalized label beneath that node.
-3. Query registry owner and selected resolver.
-4. Query selected resolver addr(node); zero address means unset. Future registrar must also enforce lease validity.
+3. Query canonical registrar ownerOf(node) for effective lease ownership, not the raw registry custodian.
+4. Query canonical registrar addr(node); zero address means unset or inactive. The registrar checks lease expiry and namespace authority.
 
 ## Decisions and open questions
 
