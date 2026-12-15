@@ -1,0 +1,63 @@
+name: Amoy readiness and browser CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  readiness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.3.1
+      - name: Install browser test dependencies
+        working-directory: frontend
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Clean compiler build and frontend
+        run: |
+          forge clean
+          forge build --build-info
+          cd frontend
+          npm test
+          npm run build
+      - name: Local rehearsal, unsigned plan and browser tests
+        working-directory: frontend
+        run: |
+          anvil --host 127.0.0.1 --port 8545 --chain-id 31337 > /tmp/lidde-anvil.log 2>&1 &
+          ANVIL_PID=$!
+          SERVER_PID=""
+          trap 'kill "$ANVIL_PID" 2>/dev/null || true; if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi' EXIT
+          for i in $(seq 1 30); do
+            if cast chain-id --rpc-url http://127.0.0.1:8545 >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          node scripts/rehearse-deployment.mjs
+          node scripts/plan-amoy.mjs 0x1111111111111111111111111111111111111111 0 30
+          node scripts/check-amoy-plan.mjs
+          npm run local:setup
+          node scripts/serve.mjs > /tmp/lidde-server.log 2>&1 &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node test/browser-e2e.mjs
+      - name: Archive review-only artifacts
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-rehearsal-and-unsigned-amoy-plan
+          path: deployment/output/
+          retention-days: 7
