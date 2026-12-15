@@ -1,0 +1,57 @@
+name: LIDDE Points local CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  points:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.3.1
+      - name: Install dependencies
+        working-directory: frontend
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Unit tests and build
+        working-directory: frontend
+        run: |
+          npm test
+          npm run build
+          test ! -e dist/points-data
+          test ! -e dist/local-config.json
+          node --check src/points.mjs
+      - name: Compile contracts
+        run: forge build
+      - name: Local events and dashboard
+        working-directory: frontend
+        run: |
+          anvil --host 127.0.0.1 --port 8545 --chain-id 31337 >/tmp/points-anvil.log 2>&1 &
+          PID=$!
+          SERVER=""
+          trap 'kill "$PID" 2>/dev/null || true; if [ -n "$SERVER" ]; then kill "$SERVER" 2>/dev/null || true; fi' EXIT
+          for i in $(seq 1 30); do
+            if cast chain-id --rpc-url http://127.0.0.1:8545 >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          npm run local:setup
+          node test/points-integration.mjs
+          node scripts/serve.mjs >/tmp/points-server.log 2>&1 &
+          SERVER=$!
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node test/points-browser.mjs
