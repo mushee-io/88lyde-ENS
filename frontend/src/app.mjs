@@ -7,7 +7,7 @@ const actions=["commit","reveal","refresh-commit","mine","discard"];
 function message(text,error=false){$("feedback").textContent=text;$("feedback").dataset.error=String(error);}
 function show(id,value){$(id).hidden=!value;}
 function text(id,value){$(id).textContent=value;}
-function run(fn){return async event=>{event?.preventDefault();if(busy)return;busy=true;try{await fn();}catch(e){message(e.shortMessage||e.message||"Operation failed.",true);}finally{busy=false;}};}
+function run(fn){return async event=>{event?.preventDefault();if(busy)return;busy=true;document.body.setAttribute('aria-busy','true');try{await fn();}catch(e){message(e.shortMessage||e.message||"Operation failed.",true);}finally{busy=false;document.body.setAttribute('aria-busy','false');}};}
 function connected(){if(!local?.account)throw Error("Connect an unlocked local test account first.");return local;}
 function address(value){if(!isAddress(value))throw Error("Enter a valid EVM address.");return getAddress(value);}
 function equal(a,b){return a?.toLowerCase()===b?.toLowerCase();}
