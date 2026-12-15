@@ -179,9 +179,10 @@ contract LiddeRegistrarTest {
         vm.expectRevert(LiddeRegistry.Unauthorized.selector);
         vm.prank(ALICE);
         registry.setResolver(node, BOB);
+        bytes32 root = registrar.root();
         vm.expectRevert(LiddeRegistry.Unauthorized.selector);
         vm.prank(ALICE);
-        registry.setSubnodeOwner(registrar.root(), Namehash.labelhash("alice"), BOB);
+        registry.setSubnodeOwner(root, Namehash.labelhash("alice"), BOB);
     }
 
     function testTransferClearsRecordsAndRevokesOldOwner() public {
