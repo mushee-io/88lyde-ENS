@@ -14,3 +14,5 @@
 - [ ] Separate explicit approval for VeryChain mainnet transactions and production hosting/configuration.
 
 No checkmark represents an independent audit or production release. CI verifies local tests only.
+
+Phase VIII review artifacts and the npm advisory report are inputs to release review, not approval. Verify any dependency override against upstream and the latest advisories. Review the separate explorer dependency tree and hosting controls before merging or enabling production.

@@ -16,3 +16,9 @@ Scope: registry, namehash, legacy resolver, registrar, browser/local RPC, unsign
 Invariant tests use a restricted local handler for registration, renewals, transfers, forward/reverse updates and time advancement. They assert custody, expiry/availability, verified reverse consistency and absence of collected funds in the tested flows. Forced native transfers are outside this invariant and cannot be prevented at EVM level.
 
 No changes authorize public deployment, payment collection, token conversion or withdrawals. See governance/incident and release gates.
+
+## Dependency advisory remediation
+
+Initial npm audit found a high-severity transitive ws advisory and a related ethers finding. The candidate upgrade to ethers 6.17.0 alone still reported the ws advisory. Pinning ws to 8.23.0 through an explicit npm override and regenerating the lock produced zero reported npm advisories in the candidate audit. CI now rejects high-severity advisory findings. The override is provisional until upstream incorporates the patched version; repeat regression tests and inspect upstream compatibility and advisories before release. This does not establish that all dependencies or the application are vulnerability-free.
+
+LIDDE Scan Phase VIII changes remain in draft PR #4 (https://github.com/mushee-io/Lidde-scan/pull/4); its separate build and local integration passed on commit c7b95beb8d3ca3cfc8c185c97338a23e0fc93a00. No merge or live deployment authorized.

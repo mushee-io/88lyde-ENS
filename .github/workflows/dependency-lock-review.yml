@@ -23,11 +23,14 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Check tracked dependency lock unchanged
         run: git diff --exit-code -- package-lock.json
-      - name: Dependency advisory report (review required)
+      - name: Dependency advisory report (high severity blocks CI)
         run: |
-          npm audit --json > /tmp/lidde-npm-audit.json || true
+          status=0
+          npm audit --audit-level=high --json > /tmp/lidde-npm-audit.json || status=$?
           cat /tmp/lidde-npm-audit.json
+          exit "$status"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: npm-advisory-review
           path: /tmp/lidde-npm-audit.json
