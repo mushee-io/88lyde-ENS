@@ -12,7 +12,7 @@ export class LocalClient {
   static async connect(config,origin) {
     if (!isLocalOrigin(origin)) throw Error("Local contract mode is loopback-only.");
     if (!config || !isAddress(config.registrar)) throw Error("Run local:setup and restart the local server.");
-    const provider=new JsonRpcProvider(LOCAL_RPC,Number(LOCAL_CHAIN),{staticNetwork:true});
+    const provider=new JsonRpcProvider(LOCAL_RPC,Number(LOCAL_CHAIN),{staticNetwork:true,cacheTimeout:-1});
     const client=new LocalClient(provider,config.registrar);
     await client.guard();
     return client;
@@ -40,7 +40,6 @@ export class LocalClient {
     await this.guard();
     const account=this.account;
     if (!account || !(await this.accounts()).includes(account)) throw Error("Connect a local test account.");
-    const signer=await this.provider.getSigner(account);
     const data=new Interface(ABI).encodeFunctionData(method,args);
     // No injected-wallet send, network switch, user-supplied RPC, or payable value.
     await this.provider.call({to:this.address,from:account,data,value:0n});
