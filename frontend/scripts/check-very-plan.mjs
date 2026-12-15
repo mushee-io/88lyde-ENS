@@ -1,0 +1,34 @@
+import {readFile} from "node:fs/promises";
+import assert from "node:assert/strict";
+import {getAddress,getCreateAddress,Interface,ZeroHash,id,AbiCoder,keccak256} from "ethers";
+const dir=new URL("../../deployment/output/very/",import.meta.url);
+const plan=JSON.parse(await readFile(new URL("very-plan.json",dir))), input=JSON.parse(await readFile(new URL("standard-input.json",dir)));
+const get=async n=>JSON.parse(await readFile(new URL("../../out/"+n+".sol/"+n+".json",import.meta.url)));
+const reg=await get("LiddeRegistry"),ens=await get("LiddeRegistrar");
+assert.equal(plan.status,"UNSIGNED_REVIEW_ONLY");assert.equal(plan.broadcastEnabled,false);assert.equal(plan.paymentCollection,false);assert.equal(plan.chainId,4613);
+assert.equal(plan.registry,getCreateAddress({from:plan.from,nonce:plan.nonce}));assert.equal(plan.registrar,getCreateAddress({from:plan.from,nonce:plan.nonce+1}));
+assert.equal(plan.steps.length,4);
+for(const [i,tx] of plan.steps.entries()){assert.equal(tx.chainId,4613);assert.equal(tx.from,plan.from);assert.equal(tx.value,"0");assert.equal(tx.nonce,plan.nonce+i);assert.ok(BigInt(tx.gasLimit)>0n&&BigInt(tx.maxFeePerGas)>0n);}
+const args1=AbiCoder.defaultAbiCoder().encode(["address"],[plan.from]),args2=AbiCoder.defaultAbiCoder().encode(["address"],[plan.registry]);
+assert.equal(plan.steps[0].to,null);assert.equal(plan.steps[1].to,null);
+assert.equal(plan.steps[0].data,reg.bytecode.object+args1.slice(2));assert.equal(plan.steps[1].data,ens.bytecode.object+args2.slice(2));
+assert.equal(plan.steps[2].to,plan.registry);assert.equal(plan.steps[2].data,new Interface(reg.abi).encodeFunctionData("setSubnodeOwner",[ZeroHash,id("very"),plan.registrar]));
+assert.equal(plan.steps[3].to,plan.registrar);assert.equal(plan.steps[3].data,new Interface(ens.abi).encodeFunctionData("activate",[]));
+assert.equal(plan.feeBudgetWei,plan.steps.reduce((sum,x)=>sum+BigInt(x.gasLimit)*BigInt(x.maxFeePerGas),0n).toString());
+assert.equal(plan.verification[0].constructorArgs,args1);assert.equal(plan.verification[1].constructorArgs,args2);
+assert.equal(plan.verification[0].creationBytecodeHash,keccak256(reg.bytecode.object));assert.equal(plan.verification[1].creationBytecodeHash,keccak256(ens.bytecode.object));
+assert.equal(input.settings.evmVersion,"paris");assert.equal(input.settings.optimizer.enabled,true);assert.equal(input.settings.optimizer.runs,200);
+assert.ok(input.sources["src/LiddeRegistry.sol"].content&&input.sources["src/LiddeRegistrar.sol"].content);
+assert.equal(plan.releaseAuthorized,false);assert.equal(plan.namespaceConfirmed,false);assert.equal(plan.independentAuditComplete,false);assert.equal(plan.tokenConversionEnabled,false);assert.equal(plan.withdrawalsEnabled,false);assert.equal(plan.productionActivationEnabled,false);
+assert.equal(plan.governance.length,4);
+const [rNom,rAccept,pNom,pAccept]=plan.governance;
+assert.equal(new Set([plan.from,rAccept.actor,pAccept.actor]).size,3);
+assert.equal(rNom.actor,plan.from);assert.equal(pNom.actor,plan.from);
+assert.equal(rNom.to,plan.registry);assert.equal(rAccept.to,plan.registry);assert.equal(pNom.to,plan.registrar);assert.equal(pAccept.to,plan.registrar);
+const ri=new Interface(reg.abi),ei=new Interface(ens.abi);
+assert.equal(rNom.calldata,ri.encodeFunctionData("proposeRootOwner",[rAccept.actor]));
+assert.equal(rAccept.calldata,ri.encodeFunctionData("acceptRootOwner",[]));
+assert.equal(pNom.calldata,ei.encodeFunctionData("proposePolicyAdmin",[pAccept.actor]));
+assert.equal(pAccept.calldata,ei.encodeFunctionData("acceptPolicyAdmin",[]));
+for(const g of plan.governance){assert.equal(g.chainId,4613);assert.equal(g.value,"0");assert.equal(g.nonce,null);assert.equal(g.gasLimit,null);assert.equal(g.reviewOnly,true);}
+console.log("Offline VeryChain plan and verification input checks passed; no transactions broadcast.");

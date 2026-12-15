@@ -33,3 +33,7 @@ Local-only off-chain rewards ledger and dashboard. See [points guide](docs/point
 ## Phase VIII — Internal security hardening
 
 See [security review](docs/security-review.md), [governance and incident response](docs/governance-incident.md), and [release gates](docs/mainnet-readiness.md). No independent audit or release approval is implied.
+
+## Phase IX — VeryChain readiness
+
+See [VeryChain readiness guide](docs/very-readiness.md). Fixed read-only RPC probe and offline unsigned review plan only; all public broadcasts and production activation remain prohibited.

@@ -1,0 +1,68 @@
+name: VeryChain unsigned readiness
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  unsigned:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.3.1
+      - run: forge clean && forge build --build-info
+      - working-directory: frontend
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Local rehearsal and offline plan validation
+        working-directory: frontend
+        run: |
+          node --test test/very-readonly.test.mjs
+          anvil --host 127.0.0.1 --port 8545 --chain-id 31337 >/tmp/very-anvil.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if cast chain-id --rpc-url http://127.0.0.1:8545 >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          node scripts/rehearse-deployment.mjs
+          node scripts/plan-very.mjs 0x1111111111111111111111111111111111111111 0 1 0x2222222222222222222222222222222222222222 0x3333333333333333333333333333333333333333
+          node scripts/check-very-plan.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-very-review
+          path: deployment/output/very/
+          retention-days: 7
+  public-readonly:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.3.1
+      - run: forge build
+      - working-directory: frontend
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Read-only network evidence (no wallet or broadcast)
+        working-directory: frontend
+        run: node scripts/very-readonly.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: very-readonly-evidence
+          path: deployment/output/very/rpc-probe.json
+          retention-days: 7
