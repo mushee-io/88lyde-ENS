@@ -13,7 +13,7 @@ try{
  await page.locator("#name").fill("alice");
  await page.locator("#search button").click();
  await page.waitForFunction(()=>document.querySelector("#status").textContent==="Availability not checked");await idle();
- assert.match(await page.locator("#quote").textContent(),/1 units/);
+ assert.match(await page.locator("#quote").textContent(),/^1(?:\.0+)? units$/);
  await page.locator("#name").fill("admin");
  await page.locator("#search button").click();
  await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("Reserved"));await idle();
