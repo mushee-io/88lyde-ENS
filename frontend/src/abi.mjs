@@ -1,0 +1,27 @@
+// Explicit Phase III registrar interface. CI compares every signature to Foundry artifacts.
+export const ABI = [
+  "function namespaceActive() view returns (bool)",
+  "function nodeFor(string label) view returns (bytes32)",
+  "function available(string label) view returns (bool)",
+  "function reserved(bytes32 node) view returns (bool)",
+  "function leases(bytes32 node) view returns (address registrant,uint256 expires,address record)",
+  "function ownerOf(bytes32 node) view returns (address)",
+  "function addr(bytes32 node) view returns (address)",
+  "function reverseName(address account) view returns (string)",
+  "function quote(string label,uint256 duration) view returns (uint256 amount,uint256 version)",
+  "function makeCommitment(string label,address account,uint256 duration,bytes32 secret) view returns (bytes32)",
+  "function commitments(address account,bytes32 commitment) view returns (uint256 timestamp,bool exists)",
+  "function commit(bytes32 commitment)",
+  "function register(string label,uint256 duration,bytes32 secret) returns (bytes32 node)",
+  "function renew(string label,uint256 duration)",
+  "function transfer(bytes32 node,address newOwner)",
+  "function setAddr(bytes32 node,address value)",
+  "function setReverse(string label)",
+  "function clearReverse()",
+  "function setText(bytes32 node,string key,string value)",
+  "function text(bytes32 node,string key) view returns (string)",
+  "function setContenthash(bytes32 node,bytes value)",
+  "function contenthash(bytes32 node) view returns (bytes)",
+  "event Registered(bytes32 indexed node,string label,address indexed registrant,uint256 expires)",
+  "event Transferred(bytes32 indexed node,address indexed previousOwner,address indexed newOwner)"
+];

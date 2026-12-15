@@ -1,0 +1,46 @@
+name: Frontend and local integration CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.3.1
+      - name: Install frontend dependency
+        working-directory: frontend
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Unit tests and static build
+        working-directory: frontend
+        run: |
+          npm test
+          npm run build
+          test ! -e dist/local-config.json
+          node --check src/app.mjs
+          node --check src/local.mjs
+      - name: Compile local contracts
+        run: forge build
+      - name: Ephemeral Anvil integration
+        working-directory: frontend
+        run: |
+          anvil --host 127.0.0.1 --port 8545 --chain-id 31337 > /tmp/lidde-anvil.log 2>&1 &
+          ANVIL_PID=$!
+          trap 'kill "$ANVIL_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if cast chain-id --rpc-url http://127.0.0.1:8545 >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          npm run local:setup
+          npm run test:integration

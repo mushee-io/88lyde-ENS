@@ -28,3 +28,7 @@ Prefer a non-upgradeable prototype. Production administrative governance, namesp
 ## Acceptance gates
 
 Phase I: compile and pass local unit/fuzz tests; no remote RPC, keys or broadcast scripts. Phase II: formalize registrar specification and threat model, then implement and test. Public testnet requires separate approval, chain verification and isolated funded test wallet. Mainnet requires independent audit, governance and explicit deployment authorization.
+
+## Phase IV
+
+Static responsive frontend and local Anvil adapter: [frontend guide](frontend.md). Public network wallet writes remain disabled.
