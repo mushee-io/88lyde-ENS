@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "registration": 100,
+  "renewal": 25,
+  "confirmations": 2,
+  "maxBlocks": 10000
+}

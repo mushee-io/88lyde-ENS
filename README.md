@@ -25,3 +25,7 @@ See [frontend guide](docs/frontend.md). Static preview and isolated Anvil integr
 ## Phase V readiness
 
 See [Amoy readiness guide](docs/amoy-readiness.md) for isolated rehearsal, offline unsigned plan, source verification inputs and browser CI. No public transactions or payment collection are enabled.
+
+## Phase VII — LIDDE Points
+
+Local-only off-chain rewards ledger and dashboard. See [points guide](docs/points.md). No conversion, withdrawals, payments or public transactions.

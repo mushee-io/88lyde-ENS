@@ -9,3 +9,5 @@ Phase II introduces an expiry-aware registrar that holds raw registry authority 
 Report issues privately to repository maintainers through an agreed private channel; do not disclose live exploit details publicly before remediation. No dedicated reporting address has been established yet.
 
 Phase IV uses only unlocked ephemeral Anvil accounts over fixed loopback RPC, with zero-value allowlisted writes; never expose Anvil publicly. Browser session storage contains local commitment secrets until reveal/discard. No injected wallet transactions, hosted RPC, payment path or external deployment. See frontend guide for limitations.
+
+Points are provisional off-chain entries derived from local registrar events. Never treat a snapshot as monetary entitlement. No reward claim, token conversion, withdrawal or public indexer is enabled. See docs/points.md for replay/reorg and operational limitations.

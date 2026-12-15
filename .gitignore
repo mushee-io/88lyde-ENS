@@ -12,3 +12,5 @@ frontend/dist/
 frontend/local-config.json
 
 deployment/output/
+
+frontend/points-data/

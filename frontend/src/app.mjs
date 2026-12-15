@@ -1,3 +1,4 @@
+import {initPoints} from "./points.mjs";
 import {formatEther,getAddress,isAddress} from "../vendor/ethers.min.js";
 import {parseLabel,previewQuote,durationFor,leaseStatus,isLocalOrigin,textKey,validateText,validateContent,DEFAULT_RESERVED,ZERO} from "./core.mjs";
 import {LocalClient} from "./local.mjs";
@@ -101,3 +102,5 @@ $("content-form").addEventListener("submit",run(async()=>mutate("setContenthash"
 $("load-content").addEventListener("click",run(async()=>{$("content-value").value=await connected().contract.contenthash(await node());}));
 $("reverse-form").addEventListener("submit",run(async()=>{const a=address($("reverse-address").value);if(!local){text("reverse-result","Preview only. Connect local Anvil to resolve.");return;}text("reverse-result",await local.contract.reverseName(a)||"No verified primary name.");}));
 if(!isLocalOrigin(location.origin)){$("wallet").disabled=true;$("wallet").textContent="Preview only";}
+
+initPoints();

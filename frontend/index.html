@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-<header class="nav"><a class="brand" href="#home" aria-label="LIDDE ENS home"><span class="mark" aria-hidden="true">L.</span><span>LIDDE<span class="subbrand"> ENS</span></span></a><nav aria-label="Main navigation"><a href="#search">Explore</a><a href="#dashboard">My names</a><a href="#reverse">Resolve</a></nav><button id="wallet" class="outline">Connect local wallet</button></header>
+<header class="nav"><a class="brand" href="#home" aria-label="LIDDE ENS home"><span class="mark" aria-hidden="true">L.</span><span>LIDDE<span class="subbrand"> ENS</span></span></a><nav aria-label="Main navigation"><a href="#search">Explore</a><a href="#dashboard">My names</a><a href="#reverse">Resolve</a><a href="#points">Points</a></nav><button id="wallet" class="outline">Connect local wallet</button></header>
 <div class="shell">
 <div class="environment"><span class="dot"></span><span id="mode">Preview mode · no blockchain connection</span><span>PAYMENTS OFF</span></div>
 <main id="home">
@@ -23,6 +23,7 @@
 <form id="content-form"><label for="content-value">Contenthash (opaque hex)</label><input id="content-value" value="0x" required><div class="inline"><button type="button" id="load-content" class="outline">Read</button><button>Save hash</button></div></form>
 </div></div></section>
 <section class="panel" id="reverse"><div class="eyebrow">IDENTITY / REVERSE</div><h2>Resolve an address.</h2><form id="reverse-form" class="inline"><label class="sr" for="reverse-address">Wallet address</label><input id="reverse-address" required placeholder="0x wallet address"><button>Resolve</button></form><p id="reverse-result" aria-live="polite"></p></section>
+<section class="panel" id="points"><div class="sectionhead"><div><div class="eyebrow">LIDDE LABS / REWARDS</div><h2>LIDDE Points</h2></div><button id="points-refresh" class="outline">Refresh points</button></div><div class="facts"><div><span class="mini">Local confirmed points</span><strong id="points-balance" aria-live="polite">—</strong><span id="points-counts" class="mini"></span></div><div><span class="mini">Rewards policy</span><strong id="points-policy"></strong></div><div><span class="mini">Token conversion / withdrawals</span><strong>Disabled</strong></div></div><p id="points-status" class="mini" role="status">Connect a local test wallet to view points.</p><h3>Recent rewards</h3><ul id="points-history"></ul><p class="mini">Experimental points, no monetary value or entitlement. No payment collection.</p></section>
 <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
 </main><footer><div class="brand">LIDDE ENS<span class="mini"> / By LIDDE Labs</span></div><div>Experimental software · No public deployment · No payments</div><a href="https://github.com/mushee-io/88lyde-ENS">GitHub ↗</a></footer></div>
 <script type="module" src="./src/app.mjs"></script></body></html>
