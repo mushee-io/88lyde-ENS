@@ -21,3 +21,7 @@ See [architecture](docs/architecture.md), [registrar specification](docs/registr
 ## Phase IV website
 
 See [frontend guide](docs/frontend.md). Static preview and isolated Anvil integration only; no public deployment or payment collection.
+
+## Phase V readiness
+
+See [Amoy readiness guide](docs/amoy-readiness.md) for isolated rehearsal, offline unsigned plan, source verification inputs and browser CI. No public transactions or payment collection are enabled.
