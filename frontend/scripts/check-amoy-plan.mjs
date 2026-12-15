@@ -1,0 +1,22 @@
+import {readFile} from "node:fs/promises";
+import assert from "node:assert/strict";
+import {getAddress,getCreateAddress,Interface,ZeroHash,id,AbiCoder,keccak256} from "ethers";
+const dir=new URL("../../deployment/output/",import.meta.url);
+const plan=JSON.parse(await readFile(new URL("amoy-plan.json",dir))), input=JSON.parse(await readFile(new URL("standard-input.json",dir)));
+const get=async n=>JSON.parse(await readFile(new URL("../../out/"+n+".sol/"+n+".json",import.meta.url)));
+const reg=await get("LiddeRegistry"),ens=await get("LiddeRegistrar");
+assert.equal(plan.status,"UNSIGNED_REVIEW_ONLY");assert.equal(plan.broadcastEnabled,false);assert.equal(plan.paymentCollection,false);assert.equal(plan.chainId,80002);
+assert.equal(plan.registry,getCreateAddress({from:plan.from,nonce:plan.nonce}));assert.equal(plan.registrar,getCreateAddress({from:plan.from,nonce:plan.nonce+1}));
+assert.equal(plan.steps.length,4);
+for(const [i,tx] of plan.steps.entries()){assert.equal(tx.chainId,80002);assert.equal(tx.from,plan.from);assert.equal(tx.value,"0");assert.equal(tx.nonce,plan.nonce+i);assert.ok(BigInt(tx.gasLimit)>0n&&BigInt(tx.maxFeePerGas)>0n);}
+const args1=AbiCoder.defaultAbiCoder().encode(["address"],[plan.from]),args2=AbiCoder.defaultAbiCoder().encode(["address"],[plan.registry]);
+assert.equal(plan.steps[0].to,null);assert.equal(plan.steps[1].to,null);
+assert.equal(plan.steps[0].data,reg.bytecode.object+args1.slice(2));assert.equal(plan.steps[1].data,ens.bytecode.object+args2.slice(2));
+assert.equal(plan.steps[2].to,plan.registry);assert.equal(plan.steps[2].data,new Interface(reg.abi).encodeFunctionData("setSubnodeOwner",[ZeroHash,id("very"),plan.registrar]));
+assert.equal(plan.steps[3].to,plan.registrar);assert.equal(plan.steps[3].data,new Interface(ens.abi).encodeFunctionData("activate",[]));
+assert.equal(plan.feeBudgetWei,plan.steps.reduce((sum,x)=>sum+BigInt(x.gasLimit)*BigInt(x.maxFeePerGas),0n).toString());
+assert.equal(plan.verification[0].constructorArgs,args1);assert.equal(plan.verification[1].constructorArgs,args2);
+assert.equal(plan.verification[0].creationBytecodeHash,keccak256(reg.bytecode.object));assert.equal(plan.verification[1].creationBytecodeHash,keccak256(ens.bytecode.object));
+assert.equal(input.settings.evmVersion,"paris");assert.equal(input.settings.optimizer.enabled,true);assert.equal(input.settings.optimizer.runs,200);
+assert.ok(input.sources["src/LiddeRegistry.sol"].content&&input.sources["src/LiddeRegistrar.sol"].content);
+console.log("Offline Amoy plan and verification input checks passed; no transactions broadcast.");
