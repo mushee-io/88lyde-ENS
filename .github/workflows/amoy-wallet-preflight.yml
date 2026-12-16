@@ -34,6 +34,11 @@ jobs:
           done
           node scripts/rehearse-deployment.mjs
           node scripts/amoy-wallet-preflight.mjs 0xb2b3c1bc6de1b0d812f6b574549dfa1c092c5942
+      - name: Generate isolated two-transaction approval page
+        working-directory: frontend
+        run: |
+          node scripts/build-amoy-approval.mjs
+          node --check amoy-approval/app.mjs
       - name: Package exact contract source for Remix review
         run: |
           mkdir -p deployment/output/remix-source

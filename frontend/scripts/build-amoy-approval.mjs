@@ -1,0 +1,11 @@
+import {readFile,writeFile,mkdir,copyFile} from "node:fs/promises";import {Interface} from "ethers";
+const out=new URL("../../deployment/output/",import.meta.url),p=JSON.parse(await readFile(new URL("amoy-plan.json",out))),report=JSON.parse(await readFile(new URL("amoy-wallet-preflight.json",out)));
+if(!report.planReady||!report.fundedForFirstTwo||p.chainId!==80002||p.broadcastEnabled||p.paymentCollection)throw Error("Funded reviewed Amoy plan required");
+const r=new Interface(["function owner(bytes32) view returns(address)"]),e=new Interface(["function registry() view returns(address)","function policyAdmin() view returns(address)"]);
+const plan={chainId:80002,from:p.from,nonce:p.nonce,registry:p.registry,registrar:p.registrar,steps:p.steps.slice(0,2),checks:{owner:r.encodeFunctionData("owner",["0x"+"00".repeat(32)]),registry:e.encodeFunctionData("registry"),policy:e.encodeFunctionData("policyAdmin")}};
+const target=new URL("approval-page/",out);await mkdir(target,{recursive:true});
+for(const f of ["index.html","style.css","app.mjs"])await copyFile(new URL("../amoy-approval/"+f,import.meta.url),new URL(f,target));
+const js="export const plan = "+JSON.stringify(plan)+";\n";await writeFile(new URL("plan.mjs",target),js);
+const config={framework:null,git:{deploymentEnabled:false},headers:[{source:"/(.*)",headers:[{key:"Content-Security-Policy",value:"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"},{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"Cache-Control",value:"no-store"},{key:"X-Robots-Tag",value:"noindex, nofollow"}]}]};
+await writeFile(new URL("vercel.json",target),JSON.stringify(config));
+const encoded=Buffer.from(js).toString("base64");for(let i=0;i<encoded.length;i+=2000)console.log("AMOY_PLAN_CHUNK:"+String(i/2000).padStart(4,"0")+":"+encoded.slice(i,i+2000));console.log("AMOY_PLAN_END:"+encoded.length);
