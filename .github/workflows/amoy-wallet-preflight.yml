@@ -39,6 +39,8 @@ jobs:
         run: |
           node scripts/build-amoy-approval.mjs
           node --check amoy-approval/app.mjs
+          npx playwright install --with-deps chromium
+          node test/amoy-approval-browser.mjs
       - name: Package exact contract source for Remix review
         run: |
           mkdir -p deployment/output/remix-source
