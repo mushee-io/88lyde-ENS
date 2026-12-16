@@ -1,0 +1,47 @@
+name: Amoy wallet preflight (no broadcast)
+on:
+  push:
+    branches: [testing/amoy-deployment]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.3.1
+      - run: forge clean && forge build --build-info
+      - working-directory: frontend
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Rehearse locally and prepare unsigned wallet plan
+        working-directory: frontend
+        run: |
+          anvil --host 127.0.0.1 --port 8545 --chain-id 31337 >/tmp/amoy-local.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if cast chain-id --rpc-url http://127.0.0.1:8545 >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          node scripts/rehearse-deployment.mjs
+          node scripts/amoy-wallet-preflight.mjs 0xb2b3c1bc6de1b0d812f6b574549dfa1c092c5942
+      - name: Package exact contract source for Remix review
+        run: |
+          mkdir -p deployment/output/remix-source
+          cp -r src deployment/output/remix-source/
+          cp foundry.toml deployment/output/remix-source/
+          git rev-parse HEAD > deployment/output/COMMIT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amoy-wallet-unsigned-review
+          path: deployment/output/
+          retention-days: 7
