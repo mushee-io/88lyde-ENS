@@ -29,16 +29,20 @@ for(const f of original)await copyFile(new URL(f,release),new URL(f,out));
 const html=await readFile(new URL("index.html",out),"utf8");
 const anchor='<a href="#status">Status</a>';
 assert.ok(html.includes(anchor));
-await writeFile(new URL("index.html",out),html.replace(anchor,anchor+'<a href="/amoy/">Amoy testnet</a>'));
+await writeFile(new URL("index.html",out),html.replace(anchor,anchor+'<a href="/amoy/testing/">Amoy testnet</a>'));
 const testnet=["app.mjs","index.html","plan.mjs","style.css"];
 for(const f of testnet)await copyFile(new URL(f,source),new URL("amoy/"+f,out));
 // Absolute asset paths work on both /amoy and /amoy/.
 const page=await readFile(new URL("amoy/index.html",out),"utf8");
-await writeFile(new URL("amoy/index.html",out),page.replace('href="style.css"','href="/amoy/style.css"').replace('src="app.mjs"','src="/amoy/app.mjs"'));
+await writeFile(new URL("amoy/index.html",out),page.replace('href="style.css"','href="/amoy/style.css"').replace('src="app.mjs"','src="/amoy/app.mjs"').replace('<h1>Deploy Registry &amp; Registrar</h1>','<h1>Deploy Registry &amp; Registrar</h1>').replace('<main>','<main><p><a href="/amoy/testing/">Contracts already deployed? Continue to activation and registration testing.</a></p>'));
+const testing=new URL("amoy/testing/",out);await mkdir(testing,{recursive:true});
+for(const f of ["index.html","app.mjs","protocol.mjs","style.css"])await copyFile(new URL("../amoy-testing/"+f,import.meta.url),new URL(f,testing));
+await copyFile(new URL("../node_modules/ethers/dist/ethers.min.js",import.meta.url),new URL("ethers.min.js",testing));
+assert.deepEqual((await readdir(testing)).sort(),["app.mjs","ethers.min.js","index.html","protocol.mjs","style.css"]);
 assert.deepEqual((await readdir(out)).sort(),["amoy",...original]);
-assert.deepEqual((await readdir(new URL("amoy/",out))).sort(),testnet);
+assert.deepEqual((await readdir(new URL("amoy/",out))).sort(),[...testnet,"testing"]);
 for(const f of original){
  const value=await readFile(new URL(f,out),"utf8");
  assert.ok(!/eth_send(?:Raw)?Transaction|personal_sign|eth_sign|127\.0\.0\.1:8545|local-config\.json|points-data|wallet_switchEthereumChain|wallet_addEthereumChain/.test(value),"Unexpected root write capability");
 }
-console.log("Hosted read-only root and isolated /amoy/ approval page; no mainnet write functionality.");
+console.log("Hosted read-only root, isolated Amoy deployment review and verified Amoy QA interface; no mainnet write functionality.");

@@ -50,6 +50,14 @@
     {
       "source": "/amoy/",
       "destination": "/amoy/index.html"
+    },
+    {
+      "source": "/amoy/testing",
+      "destination": "/amoy/testing/index.html"
+    },
+    {
+      "source": "/amoy/testing/",
+      "destination": "/amoy/testing/index.html"
     }
   ]
 }
