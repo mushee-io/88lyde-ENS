@@ -8,9 +8,9 @@ const out=new URL("../hosting-dist/",import.meta.url);
 const release=new URL("../release-dist/",import.meta.url);
 const source=new URL("../amoy-approval/",import.meta.url);
 const planBytes=await readFile(new URL("plan.mjs",source));
-// Pin the exact reviewed wallet plan from Actions run 49901643852; no runtime generation.
+// Pin the exact reviewed wallet plan from Actions run 50750895576; no runtime generation.
 const gitBlobHash=createHash("sha1").update("blob "+planBytes.length+"\0").update(planBytes).digest("hex");
-assert.equal(gitBlobHash,"6d4c5e5f72033b5740570549ce0ac04156018e46","Reviewed plan hash mismatch");
+assert.equal(gitBlobHash,"370d1bb3ff222a96529f97d1d1b2f7a55d8e4929","Reviewed plan hash mismatch");
 const {plan}=await import("../amoy-approval/plan.mjs");
 assert.equal(plan.chainId,80002);
 assert.equal(plan.from,"0xB2b3c1bc6de1b0d812F6b574549DFa1C092C5942");
