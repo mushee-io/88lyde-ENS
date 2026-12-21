@@ -5,7 +5,10 @@
   "buildCommand": "node frontend/scripts/build-hosting.mjs",
   "outputDirectory": "frontend/hosting-dist",
   "git": {
-    "deploymentEnabled": false
+    "deploymentEnabled": {
+      "**": false,
+      "main": true
+    }
   },
   "headers": [
     {

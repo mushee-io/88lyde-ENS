@@ -1,0 +1,25 @@
+name: Existing Amoy website live smoke (HTTP GET only)
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/amoy-testing/**"
+      - "frontend/scripts/build-hosting.mjs"
+      - "frontend/scripts/check-amoy-hosting-live.mjs"
+      - "vercel.json"
+      - ".github/workflows/amoy-hosting-live.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node frontend/scripts/check-amoy-hosting-live.mjs
