@@ -1,7 +1,7 @@
 name: Amoy wallet preflight (no broadcast)
 on:
   push:
-    branches: [testing/amoy-deployment]
+    branches: [testing/amoy-deployment, testing/amoy-hosting]
   workflow_dispatch:
 permissions:
   contents: read

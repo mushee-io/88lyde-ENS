@@ -2,8 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm --prefix frontend ci --ignore-scripts --no-audit --no-fund",
-  "buildCommand": "node frontend/scripts/build-release.mjs",
-  "outputDirectory": "frontend/release-dist",
+  "buildCommand": "node frontend/scripts/build-hosting.mjs",
+  "outputDirectory": "frontend/hosting-dist",
   "git": {
     "deploymentEnabled": false
   },
@@ -40,6 +40,16 @@
           "value": "no-store"
         }
       ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/amoy",
+      "destination": "/amoy/index.html"
+    },
+    {
+      "source": "/amoy/",
+      "destination": "/amoy/index.html"
     }
   ]
 }

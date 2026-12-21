@@ -27,10 +27,13 @@ jobs:
           node scripts/build-release.mjs
           npx playwright install --with-deps chromium
           node test/release-browser.mjs
+          node scripts/build-hosting.mjs
+          node test/amoy-approval-browser.mjs --hosted
       - name: Audit package compiler evidence
         run: |
           forge clean
           forge build --build-info
+          node frontend/scripts/check-hosted-amoy-plan.mjs
           mkdir -p /tmp/lidde-audit/source /tmp/lidde-audit/compiler
           git rev-parse HEAD > /tmp/lidde-audit/COMMIT
           forge --version > /tmp/lidde-audit/FOUNDRY_VERSION
@@ -44,6 +47,11 @@ jobs:
           name: lidde-ens-independent-audit-handoff
           path: /tmp/lidde-audit/
           retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lidde-ens-amoy-hosting-candidate
+          path: frontend/hosting-dist/
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: lidde-ens-readonly-hosting-candidate

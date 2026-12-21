@@ -16,3 +16,5 @@ deployment/output/
 frontend/points-data/
 
 frontend/release-dist/
+
+frontend/hosting-dist/
