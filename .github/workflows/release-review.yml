@@ -29,6 +29,7 @@ jobs:
           node test/release-browser.mjs
           node scripts/build-hosting.mjs
           node test/amoy-approval-browser.mjs --hosted
+          node test/amoy-testing-browser.mjs
       - name: Audit package compiler evidence
         run: |
           forge clean

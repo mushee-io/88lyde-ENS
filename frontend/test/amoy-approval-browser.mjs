@@ -26,7 +26,7 @@ try{
   }}};
  },{plan});
  const origin="http://127.0.0.1:"+server.address().port;
- await page.goto(origin);if(hosted){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.locator('a[href="/amoy/"]').click();await page.waitForURL("**/amoy/");}
+ await page.goto(origin);if(hosted){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.ok(await page.locator('a[href="/amoy/testing/"]').count());await page.goto(origin+"/amoy/");}
  await page.locator("#connect").click();await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("Switch MetaMask"));assert.ok(await page.locator("#first").isDisabled());assert.equal((await page.evaluate(()=>window.sent())).length,0);
  await page.evaluate(()=>{window.switchChain();window.setAccount(true);});await page.locator("#connect").click();await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("Select the funded"));assert.ok(await page.locator("#first").isDisabled());
  await page.evaluate(()=>{window.setAccount(false);window.setNonce(true);});await page.locator("#connect").click();await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("nonce changed"));assert.ok(await page.locator("#first").isDisabled());
