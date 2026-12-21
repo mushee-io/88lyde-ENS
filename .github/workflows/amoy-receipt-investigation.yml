@@ -1,0 +1,19 @@
+name: Amoy receipt investigation (read only)
+on:
+  push:
+    branches: [diagnostics/amoy-receipts-20261221]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Inspect public Amoy receipts and contract authority without signing
+        run: node diagnostics/amoy-receipts.mjs
