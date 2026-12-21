@@ -1,9 +1,9 @@
 import {chromium} from "playwright";import assert from "node:assert/strict";import http from "node:http";import {readFile} from "node:fs/promises";
-const hosted=process.argv.includes("--hosted");
-const root=new URL(hosted?"../hosting-dist/amoy/":"../../deployment/output/approval-page/",import.meta.url);
+const source=process.argv.includes("--source");
+const root=new URL(source?"../amoy-approval/":"../../deployment/output/approval-page/",import.meta.url);
 const {plan}=await import(new URL("plan.mjs",root));
-const config=JSON.parse(await readFile(hosted?new URL("../../vercel.json",import.meta.url):new URL("vercel.json",root))),headers=Object.fromEntries(config.headers[0].headers.map(x=>[x.key,x.value])),types={"index.html":"text/html","style.css":"text/css","app.mjs":"text/javascript","plan.mjs":"text/javascript"};
-const server=http.createServer(async(req,res)=>{let f=req.url==="/"?"index.html":req.url.slice(1);if(hosted){if(["/","/styles.css","/app.mjs","/wallet.mjs"].includes(req.url)){const base=req.url==="/"?"index.html":req.url.slice(1);const type=base.endsWith(".css")?"text/css":base.endsWith(".mjs")?"text/javascript":"text/html";res.writeHead(200,{...headers,"Content-Type":type});res.end(await readFile(new URL("../"+base,root)));return;}if(req.url==="/amoy"||req.url==="/amoy/")f="index.html";else if(req.url.startsWith("/amoy/"))f=req.url.slice(6);else{res.writeHead(404).end();return;}}if(!Object.hasOwn(types,f)){res.writeHead(404).end();return;}res.writeHead(200,{...headers,"Content-Type":types[f]});res.end(await readFile(new URL(f,root)));});await new Promise(r=>server.listen(0,"127.0.0.1",r));
+const config=JSON.parse(await readFile(source?new URL("../../vercel.json",import.meta.url):new URL("vercel.json",root))),headers=Object.fromEntries(config.headers[0].headers.map(x=>[x.key,x.value])),types={"index.html":"text/html","style.css":"text/css","app.mjs":"text/javascript","plan.mjs":"text/javascript"};
+const server=http.createServer(async(req,res)=>{const f=req.url==="/"? "index.html":req.url.slice(1);if(!Object.hasOwn(types,f)){res.writeHead(404).end();return;}res.writeHead(200,{...headers,"Content-Type":types[f]});res.end(await readFile(new URL(f,root)));});await new Promise(r=>server.listen(0,"127.0.0.1",r));
 const browser=await chromium.launch();
 try{
  const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on("pageerror",e=>errors.push(e.message));
@@ -26,7 +26,7 @@ try{
   }}};
  },{plan});
  const origin="http://127.0.0.1:"+server.address().port;
- await page.goto(origin);if(hosted){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.ok(await page.locator('a[href="/amoy/testing/"]').count());await page.goto(origin+"/amoy/");}
+ await page.goto(origin);
  await page.locator("#connect").click();await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("Switch MetaMask"));assert.ok(await page.locator("#first").isDisabled());assert.equal((await page.evaluate(()=>window.sent())).length,0);
  await page.evaluate(()=>{window.switchChain();window.setAccount(true);});await page.locator("#connect").click();await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("Select the funded"));assert.ok(await page.locator("#first").isDisabled());
  await page.evaluate(()=>{window.setAccount(false);window.setNonce(true);});await page.locator("#connect").click();await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("nonce changed"));assert.ok(await page.locator("#first").isDisabled());

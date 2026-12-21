@@ -1,5 +1,5 @@
 import {randomBytes,hexlify,ZeroHash} from "./ethers.min.js";
-import {plan} from "../plan.mjs";
+import {plan} from "./plan.mjs";
 import {CHAIN,WALLET,REGISTRY,REGISTRAR,RECEIPTS,YEAR,MIN_AGE,MAX_AGE,ROOT,ZERO,FEE_CAP,ri,ei,eq,isHash,q,label,safeAddress,operations,sameTransaction,createTx} from "./protocol.mjs";
 const $=id=>document.getElementById(id),status=s=>{$("status").textContent=s;},base="lidde-amoy-qa-v1:"+REGISTRAR.toLowerCase()+":"+WALLET.toLowerCase();
 const readMethods=new Set(["eth_requestAccounts","eth_accounts","eth_chainId","eth_getTransactionCount","eth_getBalance","eth_gasPrice","eth_getCode","eth_estimateGas","eth_getTransactionReceipt","eth_getTransactionByHash","eth_getBlockByNumber","eth_call"]);

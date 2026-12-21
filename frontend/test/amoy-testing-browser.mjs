@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import http from "node:http";import {readFile} from "node:fs/promises";
 import {plan} from "../amoy-approval/plan.mjs";
 const base=new URL("../hosting-dist/",import.meta.url),config=JSON.parse(await readFile(new URL("../../vercel.json",import.meta.url))),headers=Object.fromEntries(config.headers[0].headers.map(x=>[x.key,x.value]));
-const files=new Set(["index.html","app.mjs","wallet.mjs","styles.css","amoy/plan.mjs","amoy/testing/index.html","amoy/testing/app.mjs","amoy/testing/protocol.mjs","amoy/testing/ethers.min.js","amoy/testing/style.css"]);
-const server=http.createServer(async(req,res)=>{let f=req.url==="/"?"index.html":req.url==="/amoy/testing/"?"amoy/testing/index.html":req.url.slice(1);if(!files.has(f)){res.writeHead(404).end();return;}const type=f.endsWith("html")?"text/html":f.endsWith("css")?"text/css": "text/javascript";res.writeHead(200,{...headers,"Content-Type":type});res.end(await readFile(new URL(f,base)));});await new Promise(r=>server.listen(0,"127.0.0.1",r));
+const files=new Set(["index.html","app.mjs","protocol.mjs","ethers.min.js","plan.mjs","style.css","amoy-version.json","amoy/index.html","amoy/testing/index.html"]);
+const mappings=new Map(config.rewrites.map(r=>[r.source,r.destination]));
+const server=http.createServer(async(req,res)=>{const path=new URL(req.url,"http://localhost").pathname;let f=path==="/"?"index.html":(mappings.get(path)??path).slice(1);if(!files.has(f)){res.writeHead(404).end();return;}const type=f.endsWith("html")?"text/html":f.endsWith("css")?"text/css":f.endsWith("json")?"application/json":"text/javascript";res.writeHead(200,{...headers,"Content-Type":type});res.end(await readFile(new URL(f,base)));});await new Promise(r=>server.listen(0,"127.0.0.1",r));
 const browser=await chromium.launch();
 try{
  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on("pageerror",e=>errors.push(e.message));
@@ -16,7 +17,7 @@ try{
   for(let i=0;i<2;i++){const address=i===0?plan.registry:plan.registrar;txs.set(h[i],{hash:h[i],from:plan.from,to:null,nonce:q(i),value:"0x0",input:plan.steps[i].data,chainId:"0x13882"});receipts.set(h[i],{transactionHash:h[i],status:"0x1",from:plan.from,to:null,contractAddress:address});}
   window.switchChain=()=>chain="0x13882";window.wrongAccount=()=>account="0x"+"11".repeat(20);window.rightAccount=()=>account=plan.from;window.advance=()=>now+=61n;window.sent=()=>seen;window.rejectNext=()=>reject=true;
   window.ethereum={isMetaMask:true,async request({method,params=[]}){
-   const a=params[0],p=await import("/amoy/testing/protocol.mjs"),e=await import("/amoy/testing/ethers.min.js"),zero=p.ZERO;
+   const a=params[0],p=await import("/protocol.mjs"),e=await import("/ethers.min.js"),zero=p.ZERO;
    switch(method){
     case "eth_chainId":return chain;
     case "eth_requestAccounts":case "eth_accounts":return [account];
@@ -65,7 +66,9 @@ try{
    }
   }};
  },{plan});
- const origin="http://127.0.0.1:"+server.address().port;await page.goto(origin);await page.locator('a[href="/amoy/testing/"]').click();
+ const origin="http://127.0.0.1:"+server.address().port;for(const path of ["/","/amoy","/amoy/","/amoy/testing","/amoy/testing/","/amoy/testing/?utm_source=chat","/amoy/index.html","/amoy/testing/index.html"]){const response=await page.goto(origin+path);assert.equal(response.status(),200,path);assert.equal(await page.locator("html").getAttribute("data-release"),"amoy-hosting-v2");assert.ok(await page.locator("#connect").isEnabled());assert.ok(await page.locator("#delegate").isDisabled());assert.equal(await page.locator("#first").count(),0);assert.equal(await page.locator("#second").count(),0);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
+ const version=await (await page.request.get(origin+"/amoy-version.json")).json();assert.equal(version.chainId,80002);assert.equal(version.mainnetWrites,false);assert.equal(version.payments,false);
+ await page.goto(origin);assert.equal((await page.evaluate(()=>window.sent())).length,0);
  const enabled=async id=>page.waitForFunction(id=>!document.getElementById(id).disabled,id);
  const text=async(id,s)=>page.waitForFunction(([id,s])=>document.getElementById(id).textContent.includes(s),[id,s]);
  await page.locator("#connect").click();await text("status","Switch MetaMask");assert.ok(await page.locator("#delegate").isDisabled());
